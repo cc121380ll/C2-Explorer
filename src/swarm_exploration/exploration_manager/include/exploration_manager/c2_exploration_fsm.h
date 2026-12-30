@@ -22,6 +22,7 @@
 #include <string>
 #include <thread>
 #include <functional>
+#include <exploration_manager/frontier_retry.h>
 #include <unordered_set>
 
 using Eigen::Vector3d;
@@ -48,6 +49,9 @@ public:
   ~C2ExplorationFSM();
 
   void init(ros::NodeHandle& nh);
+
+  // An executor with explicit cancellation can confirm the active spline.
+  std::function<bool(int)> trajectory_active_;
 
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
@@ -172,6 +176,7 @@ private:
 
   shared_ptr<FSMParam> fp_;
   shared_ptr<FSMData> fd_;
+  FrontierRetry frontier_retry_;
   EXPL_STATE state_;
 
   /* ROS utils */

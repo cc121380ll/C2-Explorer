@@ -240,7 +240,7 @@ int C2ExplorationManager::planExploreMotion(
       } else {
         ROS_WARN("No reachable frontier found from assigned grid center");
       }
-      return FAIL;
+      return UNREACHABLE_FRONTIER;
     }
     next_pos = ed_->points_[min_cost_id];
     next_yaw = ed_->yaws_[min_cost_id];

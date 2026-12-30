@@ -165,7 +165,31 @@ void C2ExplorationFSM::FSMCallback(const ros::TimerEvent& e) {
     }
 
     case PLAN_TRAJ: {
-      if (fd_->static_state_) {
+      bool from_motion = !fd_->static_state_;
+      auto* info = &planner_manager_->local_data_;
+      double t_r = 0.0;
+      if (from_motion || frontier_retry_.pending()) {
+        const double elapsed = (ros::Time::now() - info->start_time_).toSec();
+        t_r = elapsed + fp_->replan_time_;
+        if (!from_motion) {
+          from_motion = frontier_retry_.consume(info->traj_id_, elapsed, t_r, info->duration_,
+              fd_->avoid_collision_, [this](int id) {
+                // The stock traj_server runs until replacement or expiry.
+                // A connected replan subscriber may have truncated it.
+                return trajectory_active_ ? trajectory_active_(id) :
+                    bspline_pub_.getNumSubscribers() > 0 && replan_pub_.getNumSubscribers() == 0;
+              }, [this]() {
+                double distance;
+                if (!planner_manager_->checkTrajCollision(distance)) return false;
+                const auto& swarm = planner_manager_->swarm_traj_data_;
+                for (int id = 1; id <= swarm.drone_num_; ++id)
+                  if (id != getId() && !planner_manager_->checkSwarmCollision(id)) return false;
+                return true;
+              });
+          ROS_INFO("Frontier retry: traj=%d motion=%d t=%.6f", info->traj_id_, from_motion, t_r);
+        }
+      }
+      if (!from_motion) {
         // Plan from static state (hover)
         fd_->start_pt_ = fd_->odom_pos_;
         fd_->start_vel_ = fd_->odom_vel_;
@@ -173,8 +197,6 @@ void C2ExplorationFSM::FSMCallback(const ros::TimerEvent& e) {
         fd_->start_yaw_ << fd_->odom_yaw_, 0, 0;
       } else {
         // Replan from non-static state, starting from 'replan_time' seconds later
-        LocalTrajData* info = &planner_manager_->local_data_;
-        double t_r = (ros::Time::now() - info->start_time_).toSec() + fp_->replan_time_;
         // fd_->start_pt_ = fd_->odom_pos_;
         // fd_->start_vel_ = fd_->odom_vel_;
         // fd_->start_vel_.setZero();
@@ -193,7 +215,10 @@ void C2ExplorationFSM::FSMCallback(const ros::TimerEvent& e) {
       int res = callExplorationPlanner();
       if (res == SUCCEED) {
         transitState(PUB_TRAJ, "FSM");
-      } else if (res == FAIL) {  // Keep trying to replan
+      } else if (res == FAIL || res == UNREACHABLE_FRONTIER) {
+        // Keep the existing static broadcast and retry side effects. Only
+        // the next local planning seed can use the still-executing spline.
+        frontier_retry_.failed(res == UNREACHABLE_FRONTIER, from_motion, info->traj_id_);
         fd_->static_state_ = true;
         ROS_WARN("Plan fail");
       } else if (res == NO_GRID) {

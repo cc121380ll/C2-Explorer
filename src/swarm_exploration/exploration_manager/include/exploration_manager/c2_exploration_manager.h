@@ -24,7 +24,7 @@ struct ExplorationParam;
 struct ExplorationData;
 struct DroneState;
 
-enum EXPL_RESULT { NO_FRONTIER, FAIL, SUCCEED, NO_GRID };
+enum EXPL_RESULT { NO_FRONTIER, FAIL, SUCCEED, NO_GRID, UNREACHABLE_FRONTIER };
 
 class C2ExplorationManager {
 public:
