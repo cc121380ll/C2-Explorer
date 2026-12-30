@@ -1,5 +1,6 @@
 // #include <fstream>
 #include <exploration_manager/c2_exploration_manager.h>
+#include "shortened_path.h"
 #include <thread>
 #include <iostream>
 #include <fstream>
@@ -323,8 +324,11 @@ int C2ExplorationManager::planTrajToView(const Vector3d& pos, const Vector3d& ve
     return FAIL;
   }
   ed_->path_next_goal_ = planner_manager_->path_finder_->getPath();
-  shortenPath(ed_->path_next_goal_);
   ed_->kino_path_.clear();
+  if (!shortenPath(ed_->path_next_goal_)) {
+    ROS_WARN("No usable path to viewpoint after shortening");
+    return FAIL;
+  }
 
   const double radius_far = 7.0;
   const double radius_close = 1.5;
@@ -528,10 +532,10 @@ void C2ExplorationManager::findGridAndFrontierPath(const Vector3d& cur_pos,
   ROS_INFO("Grid tour t: %lf, frontier tour t: %lf.", grid_time, ftr_time);
 }
 
-void C2ExplorationManager::shortenPath(vector<Vector3d>& path) {
+bool C2ExplorationManager::shortenPath(vector<Vector3d>& path) {
   if (path.empty()) {
     ROS_ERROR("Empty path to shorten");
-    return;
+    return false;
   }
   // Shorten the tour, only critical intermediate points are reserved.
   const double dist_thresh = 3.0;
@@ -552,12 +556,9 @@ void C2ExplorationManager::shortenPath(vector<Vector3d>& path) {
       }
     }
   }
-  if ((path.back() - short_tour.back()).norm() > 1e-3) short_tour.push_back(path.back());
-
-  // Ensure at least three points in the path
-  if (short_tour.size() == 2)
-    short_tour.insert(short_tour.begin() + 1, 0.5 * (short_tour[0] + short_tour[1]));
-  path = short_tour;
+  const bool usable = detail::finishShortenedPath(short_tour, path.back());
+  path.swap(short_tour);
+  return usable;
 }
 
 void C2ExplorationManager::allocateTasks(

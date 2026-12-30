@@ -95,7 +95,7 @@ private:
   void findGridAndFrontierPath(const Vector3d& cur_pos, const Vector3d& cur_vel,
       const Vector3d& cur_yaw, vector<int>& grid_ids, vector<int>& ftr_ids);
 
-  void shortenPath(vector<Vector3d>& path);
+  bool shortenPath(vector<Vector3d>& path);
 
   void findTourOfFrontier(const Vector3d& cur_pos, const Vector3d& cur_vel, const Vector3d& cur_yaw,
       const vector<int>& ftr_ids, const vector<Eigen::Vector3d>& grid_pos, vector<int>& ids);
