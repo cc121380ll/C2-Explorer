@@ -35,3 +35,10 @@ add_library( path_searching
 target_link_libraries( path_searching
     ${catkin_LIBRARIES} 
     )  
+
+if(CATKIN_ENABLE_TESTING AND CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  add_executable(kinodynamic_samples_test test/kinodynamic_samples_test.cpp)
+  target_compile_options(kinodynamic_samples_test PRIVATE -fno-access-control)
+  target_link_libraries(kinodynamic_samples_test path_searching ${catkin_LIBRARIES})
+  add_test(NAME kinodynamic_samples COMMAND kinodynamic_samples_test)
+endif()
